@@ -61,6 +61,10 @@ const result = transformer.transform(inputCode, "unknown");
 console.log(result.code);
 ```
 
+For static configurations, freeze the array, each configuration, and each
+`module` descriptor to enable package-name indexing. Mutable configurations
+continue to be read on uncached lookups.
+
 ### Export Aliases
 
 When a module re-exports a function or class under a different name using

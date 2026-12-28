@@ -4,7 +4,7 @@ import type { Node } from 'estree';
 /**
  * Create a new instrumentation matcher from an array of instrumentation configs.
  */
-export function create(configs: InstrumentationConfig[], dc_module?: string | null): InstrumentationMatcher;
+export function create(configs: readonly InstrumentationConfig[], dc_module?: string | null): InstrumentationMatcher;
 /**
  * Output of a transformation operation
  */
