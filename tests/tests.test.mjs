@@ -1041,6 +1041,56 @@ describe('async_iterator_cjs', () => {
   })
 })
 
+describe('multiple configs for one file', () => {
+  const transform = (code, configs) => {
+    const module = { name: TEST_MODULE_NAME, versionRange: '>=0.0.1', filePath: TEST_MODULE_PATH }
+    const instrumentor = create(configs.map(config => ({ module, ...config })))
+    return instrumentor.getTransformer(TEST_MODULE_NAME, TEST_MODULE_VERSION, TEST_MODULE_PATH).transform(code, 'cjs').code
+  }
+
+  test('finds a constructor when nothing in the class body repeats the class name', () => {
+    const code = transform('class Undici { constructor (url) { this.url = url } }', [
+      { channelName: 'ctor', functionQuery: { className: 'Undici' } },
+    ])
+
+    assert.match(code, /tr_ch_apm\$ctor\.start\.runStores/)
+  })
+
+  test('combines name-based queries with a raw astQuery that shares no name with them', () => {
+    const code = transform(`
+      function fetch () {}
+      const factory = () => { return () => 42 }
+    `, [
+      { channelName: 'named', functionQuery: { functionName: 'fetch', kind: 'Sync' } },
+      { channelName: 'raw', astQuery: 'ReturnStatement > ArrowFunctionExpression', functionQuery: { kind: 'Sync' } },
+    ])
+
+    assert.match(code, /tr_ch_apm\$named\.start\.runStores/)
+    assert.match(code, /tr_ch_apm\$raw\.start\.runStores/)
+  })
+
+  test('selects by index in source order', () => {
+    const code = transform(`
+      const first = { fetch () { return 'first' } }
+      const second = { fetch () { return 'second' } }
+    `, [
+      { channelName: 'second', functionQuery: { methodName: 'fetch', kind: 'Sync', index: 1 } },
+    ])
+
+    assert.match(code, /first = \{\s*fetch\(\) \{\s*return 'first'/)
+    assert.doesNotMatch(code, /second = \{\s*fetch\(\) \{\s*return 'second'/)
+  })
+
+  test('does not match code that another config injected', () => {
+    const code = transform('function fetch () {}', [
+      { channelName: 'fetch', functionQuery: { functionName: 'fetch', kind: 'Sync' } },
+      { channelName: 'arrows', astQuery: 'ArrowFunctionExpression', functionQuery: { kind: 'Sync', index: null } },
+    ])
+
+    assert.doesNotMatch(code, /tr_ch_apm\$arrows/)
+  })
+})
+
 describe('idempotency', () => {
   const M = { name: TEST_MODULE_NAME, versionRange: '>=0.0.1', filePath: TEST_MODULE_PATH }
 
