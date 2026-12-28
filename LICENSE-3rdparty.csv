@@ -1,4 +1,8 @@
 Component,Origin,License,Copyright
+@jridgewell/gen-mapping,https://github.com/jridgewell/sourcemaps,MIT,Copyright 2024 Justin Ridgewell <justin@ridgewell.name>
+@jridgewell/resolve-uri,https://github.com/jridgewell/resolve-uri,MIT,Copyright 2019 Justin Ridgewell <jridgewell@google.com>
+@jridgewell/sourcemap-codec,https://github.com/jridgewell/sourcemaps,MIT,Copyright 2024 Justin Ridgewell <justin@ridgewell.name>
+@jridgewell/trace-mapping,https://github.com/jridgewell/sourcemaps,MIT,Copyright 2024 Justin Ridgewell <justin@ridgewell.name>
 @types/estree,https://github.com/DefinitelyTyped/DefinitelyTyped,MIT,Copyright (c) Microsoft Corporation.
 astring,https://github.com/davidbonnet/astring,MIT,"Copyright (c) 2015, David Bonnet <david@bonnet.cc>"
 esquery,https://github.com/estools/esquery,BSD-3-Clause,"Copyright (c) 2013, Joel Feenstra"

@@ -721,6 +721,28 @@ describe('buffer_input', () => {
 })
 
 describe('source_map', () => {
+  test('keeps the legacy position when an input map has duplicate columns', () => {
+    const input = new SourceMapGenerator({ file: 'input.js' })
+    const source = 'function fetch () { return 42 }'
+    input.addMapping({ generated: { line: 1, column: 0 }, original: { line: 1, column: 0 }, source: 'a.js' })
+    input.addMapping({ generated: { line: 1, column: 0 }, original: { line: 2, column: 0 }, source: 'b.js' })
+    input.setSourceContent('a.js', 'a')
+    input.setSourceContent('b.js', 'b')
+    const config = {
+      channelName: 'fetch',
+      module: { name: TEST_MODULE_NAME, versionRange: '>=0.0.1', filePath: TEST_MODULE_PATH },
+      functionQuery: { functionName: 'fetch', kind: 'Sync' },
+    }
+    const transformer = create([config]).getTransformer(TEST_MODULE_NAME, TEST_MODULE_VERSION, TEST_MODULE_PATH)
+    const { code, map } = transformer.transform(source, 'cjs', input.toString(), { sourceFile: 'input.js' })
+    const expected = new SourceMapConsumer(input.toString()).originalPositionFor({ line: 1, column: 27 })
+    const lines = code.split('\n')
+    const lineIndex = lines.findIndex(line => line.includes('return 42'))
+    const generated = { line: lineIndex + 1, column: lines[lineIndex].indexOf('42') }
+
+    assert.deepEqual(new SourceMapConsumer(map).originalPositionFor(generated), expected)
+  })
+
   test('can emit the same code without an output map', () => {
     const source = 'function fetch () { return 42 }'
     const config = {
