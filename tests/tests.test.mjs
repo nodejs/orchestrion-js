@@ -721,6 +721,52 @@ describe('buffer_input', () => {
 })
 
 describe('source_map', () => {
+  test('can emit the same code without an output map', () => {
+    const source = 'function fetch () { return 42 }'
+    const config = {
+      channelName: 'fetch',
+      module: { name: TEST_MODULE_NAME, versionRange: '>=0.0.1', filePath: TEST_MODULE_PATH },
+      functionQuery: { functionName: 'fetch', kind: 'Sync' },
+    }
+    const transformer = create([config]).getTransformer(TEST_MODULE_NAME, TEST_MODULE_VERSION, TEST_MODULE_PATH)
+    const mapped = transformer.transform(source, 'cjs')
+    const codeOnly = transformer.transform(source, 'cjs', mapped.map, { sourceMap: false })
+
+    assert.ok(mapped.map)
+    assert.equal(codeOnly.code, mapped.code)
+    assert.equal(codeOnly.map, undefined)
+  })
+
+  test('keeps locations available to custom transforms without an output map', () => {
+    const config = {
+      channelName: 'fetch',
+      module: { name: TEST_MODULE_NAME, versionRange: '>=0.0.1', filePath: TEST_MODULE_PATH },
+      functionQuery: { functionName: 'fetch', kind: 'Sync' },
+      transform (_state, node) {
+        assert.deepEqual(node.loc.start, { line: 2, column: 0 })
+        node.id.name = 'hasLocation'
+      },
+    }
+    const transformer = create([config]).getTransformer(TEST_MODULE_NAME, TEST_MODULE_VERSION, TEST_MODULE_PATH)
+    const codeOnly = transformer.transform('\nfunction fetch () {}', 'cjs', undefined, { sourceMap: false })
+
+    assert.match(codeOnly.code, /function hasLocation/)
+    assert.equal(codeOnly.map, undefined)
+  })
+
+  test('can match source locations without an output map', () => {
+    const config = {
+      channelName: 'fetch',
+      module: { name: TEST_MODULE_NAME, versionRange: '>=0.0.1', filePath: TEST_MODULE_PATH },
+      astQuery: 'FunctionDeclaration[loc.start.line=2]',
+    }
+    const transformer = create([config]).getTransformer(TEST_MODULE_NAME, TEST_MODULE_VERSION, TEST_MODULE_PATH)
+    const codeOnly = transformer.transform('\nfunction fetch () {}', 'cjs', undefined, { sourceMap: false })
+
+    assert.match(codeOnly.code, /tracingChannel\("orchestrion:undici:fetch"\)/)
+    assert.equal(codeOnly.map, undefined)
+  })
+
   test('maps generated positions back to original line/column', () => {
     const originalCode = [
       'async function fetch (url) {',

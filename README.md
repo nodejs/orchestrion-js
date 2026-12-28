@@ -384,16 +384,18 @@ Transforms](#custom-transforms).
 #### **`Transformer`**
 
 ```ts
-transform(code: string | Buffer, moduleType: ModuleType, sourcemap?: string | undefined): TransformOutput;
+transform(code: string | Buffer, moduleType: ModuleType, sourcemap?: string | object | null, options?: TransformOptions): TransformOutput;
 ```
 
 Transforms the code, injecting tracing as configured.
 
-Returns `{ code, map }`. `map` will be undefined if no sourcemap was supplied.
+Returns `{ code, map }`. The transformer generates a source map by default.
 
 - `code` - The JavaScript code to transform.
 - `moduleType` - The type of module being transformed.
 - `sourcemap` - Optional existing source map for the code.
+- `options.sourceMap` - Set to `false` to return code without an output map.
+- `options.sourceFile` - Path to use as the source name in the output map.
 
 ## CLI Tool
 
