@@ -1066,6 +1066,8 @@ describe('findTargets', () => {
     'FunctionDeclaration[id.name="unrelated"] ArrowFunctionExpression',
     '!ClassDeclaration > ClassBody > [key.name="fetch"]',
     '[key.name!="fetch"] > FunctionExpression',
+    '[id.name="undefined"]',
+    '[id.name="null"]',
   ]) {
     test(`matches the same nodes as a full traversal: ${query}`, () => {
       const ast = parse(code, { ranges: true })
@@ -1121,6 +1123,12 @@ describe('multiple configs for one file', () => {
 
     assert.match(code, /first = \{\s*fetch\(\) \{\s*return 'first'/)
     assert.doesNotMatch(code, /second = \{\s*fetch\(\) \{\s*return 'second'/)
+  })
+
+  test('reports a config whose functionQuery has no names as not found', () => {
+    assert.throws(() => transform('function fetch () {}', [
+      { channelName: 'empty', functionQuery: { kind: 'Sync' } },
+    ]), /Failed to find injection points/)
   })
 
   test('does not match code that another config injected', () => {
