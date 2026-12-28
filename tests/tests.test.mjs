@@ -1,5 +1,6 @@
 import { create } from '../lib/index.js'
 import builtinTransforms from '../lib/transforms.js'
+import { findTargets } from '../lib/find-targets.js'
 import { describe, test } from 'node:test'
 import assert from 'node:assert'
 import { readFileSync, writeFileSync, rmSync, existsSync } from 'node:fs'
@@ -7,6 +8,8 @@ import { spawnSync } from 'node:child_process'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { SourceMapConsumer, SourceMapGenerator } from 'source-map'
+import esquery from 'esquery'
+import { parse } from 'meriyah'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
@@ -1038,6 +1041,103 @@ describe('async_iterator_cjs', () => {
         functionQuery: { functionName: 'generateFromPromise', kind: 'Async', returnKind: 'AsyncIterator' },
       },
     ])
+  })
+})
+
+describe('findTargets', () => {
+  const code = `
+    class Undici extends Base { constructor (url) { this.url = url } fetch () { return () => 1 } }
+    const Client = class { fetch () {} #send () {} }
+    const api = { fetch: async () => {}, nested: { send () { return function () {} } } }
+    Undici.prototype.send = function () { return () => 2 }
+    this.fetch = () => {}
+    function f\\u0065tch () { return () => 3 }
+    function unrelated () { return () => { return () => 4 } }
+  `
+
+  for (const query of [
+    '[id.name="Undici"]',
+    '[id.name="Undici"] > ClassBody > [key.name="constructor"] > [async]',
+    '[id.name="Client"] > ClassExpression > ClassBody > *',
+    'FunctionDeclaration[id.name="fetch"]',
+    '[key.name="fetch"] > [async], [left.property.name="fetch"] > [async]',
+    '[key.name="fetch"], ArrowFunctionExpression',
+    '[key.name=/^(fetch|send)$/] > FunctionExpression',
+    'FunctionDeclaration[id.name="unrelated"] ArrowFunctionExpression',
+    '!ClassDeclaration > ClassBody > [key.name="fetch"]',
+    '[key.name!="fetch"] > FunctionExpression',
+    '[id.name="undefined"]',
+    '[id.name="null"]',
+  ]) {
+    test(`matches the same nodes as a full traversal: ${query}`, () => {
+      const ast = parse(code, { ranges: true })
+      const expected = []
+      esquery.traverse(ast, esquery.parse(query), (node, parent, ancestry) => {
+        expected.push([node, parent, ancestry.slice()])
+      })
+      const [actual] = findTargets(ast, code, [query])
+
+      const summarize = matches => matches.map(([node, parent, ancestry]) =>
+        [node, parent, ...ancestry].map(n => n && `${n.type}@${n.start}-${n.end}`).join(' < '))
+      assert.ok(expected.length > 0)
+      assert.deepStrictEqual(summarize(actual), summarize(expected))
+    })
+  }
+})
+
+describe('multiple configs for one file', () => {
+  const transform = (code, configs) => {
+    const module = { name: TEST_MODULE_NAME, versionRange: '>=0.0.1', filePath: TEST_MODULE_PATH }
+    const instrumentor = create(configs.map(config => ({ module, ...config })))
+    return instrumentor.getTransformer(TEST_MODULE_NAME, TEST_MODULE_VERSION, TEST_MODULE_PATH).transform(code, 'cjs').code
+  }
+
+  test('finds a constructor when nothing in the class body repeats the class name', () => {
+    const code = transform('class Undici { constructor (url) { this.url = url } }', [
+      { channelName: 'ctor', functionQuery: { className: 'Undici' } },
+    ])
+
+    assert.match(code, /tr_ch_apm\$ctor\.start\.runStores/)
+  })
+
+  test('combines name-based queries with a raw astQuery that shares no name with them', () => {
+    const code = transform(`
+      function fetch () {}
+      const factory = () => { return () => 42 }
+    `, [
+      { channelName: 'named', functionQuery: { functionName: 'fetch', kind: 'Sync' } },
+      { channelName: 'raw', astQuery: 'ReturnStatement > ArrowFunctionExpression', functionQuery: { kind: 'Sync' } },
+    ])
+
+    assert.match(code, /tr_ch_apm\$named\.start\.runStores/)
+    assert.match(code, /tr_ch_apm\$raw\.start\.runStores/)
+  })
+
+  test('selects by index in source order', () => {
+    const code = transform(`
+      const first = { fetch () { return 'first' } }
+      const second = { fetch () { return 'second' } }
+    `, [
+      { channelName: 'second', functionQuery: { methodName: 'fetch', kind: 'Sync', index: 1 } },
+    ])
+
+    assert.match(code, /first = \{\s*fetch\(\) \{\s*return 'first'/)
+    assert.doesNotMatch(code, /second = \{\s*fetch\(\) \{\s*return 'second'/)
+  })
+
+  test('reports a config whose functionQuery has no names as not found', () => {
+    assert.throws(() => transform('function fetch () {}', [
+      { channelName: 'empty', functionQuery: { kind: 'Sync' } },
+    ]), /Failed to find injection points/)
+  })
+
+  test('does not match code that another config injected', () => {
+    const code = transform('function fetch () {}', [
+      { channelName: 'fetch', functionQuery: { functionName: 'fetch', kind: 'Sync' } },
+      { channelName: 'arrows', astQuery: 'ArrowFunctionExpression', functionQuery: { kind: 'Sync', index: null } },
+    ])
+
+    assert.doesNotMatch(code, /tr_ch_apm\$arrows/)
   })
 })
 
