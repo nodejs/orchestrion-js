@@ -28,6 +28,14 @@ export interface TransformOptions {
      * generated sourcemap. Defaults to `<moduleName>/<filePath>`.
      */
     sourceFile?: string;
+    /**
+     * Set to `false` to skip generating a sourcemap. This makes the transform
+     * faster for callers that only use the code, such as runtime loaders. An
+     * input `sourcemap` is then ignored, and `map` is `undefined`.
+     *
+     * Defaults to `true`.
+     */
+    sourceMap?: boolean;
 }
 
 /**

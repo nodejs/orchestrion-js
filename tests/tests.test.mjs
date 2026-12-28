@@ -813,6 +813,24 @@ describe('source_map', () => {
     assert.deepEqual(sourcesContent, [code])
   })
 
+  test('returns the same code without a map when `sourceMap` is false', () => {
+    const code = 'async function fetch (url) { return 42; }\nmodule.exports = { fetch };'
+
+    const instrumentor = create([
+      {
+        channelName: 'fetch_sm',
+        module: { name: TEST_MODULE_NAME, versionRange: '>=0.0.1', filePath: TEST_MODULE_PATH },
+        functionQuery: { functionName: 'fetch', kind: 'Async' },
+      },
+    ])
+    const transformer = instrumentor.getTransformer(TEST_MODULE_NAME, TEST_MODULE_VERSION, TEST_MODULE_PATH)
+    const withMap = transformer.transform(code, 'cjs')
+    const withoutMap = transformer.transform(code, 'cjs', null, { sourceMap: false })
+
+    assert.equal(withoutMap.code, withMap.code)
+    assert.equal(withoutMap.map, undefined)
+  })
+
   test('chains through an input sourcemap when `sourceFile` is set', () => {
     // An earlier loader removed the two comment lines from `original`,
     // so line N of `intermediate` is line N + 2 of `original`.
