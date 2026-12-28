@@ -721,6 +721,31 @@ describe('buffer_input', () => {
 })
 
 describe('source_map', () => {
+  test('keeps ranges available to raw selectors', () => {
+    const config = {
+      channelName: 'fetch',
+      module: { name: TEST_MODULE_NAME, versionRange: '>=0.0.1', filePath: TEST_MODULE_PATH },
+      astQuery: 'FunctionDeclaration[range]',
+    }
+    const transformer = create([config]).getTransformer(TEST_MODULE_NAME, TEST_MODULE_VERSION, TEST_MODULE_PATH)
+    const { code } = transformer.transform('function fetch () {}', 'cjs')
+
+    assert.match(code, /tracingChannel\("orchestrion:undici:fetch"\)/)
+  })
+
+  test('resolves a new export alias when reusing a transformer', () => {
+    const config = {
+      channelName: 'fetch',
+      module: { name: TEST_MODULE_NAME, versionRange: '>=0.0.1', filePath: TEST_MODULE_PATH },
+      functionQuery: { functionName: 'fetch', isExportAlias: true, kind: 'Sync' },
+    }
+    const transformer = create([config]).getTransformer(TEST_MODULE_NAME, TEST_MODULE_VERSION, TEST_MODULE_PATH)
+    for (const name of ['first', 'second', 'third']) {
+      const { code } = transformer.transform(`function ${name} () {} export { ${name} as fetch }`, 'esm')
+      assert.match(code, /tracingChannel\("orchestrion:undici:fetch"\)/)
+    }
+  })
+
   test('keeps the legacy position when an input map has duplicate columns', () => {
     const input = new SourceMapGenerator({ file: 'input.js' })
     const source = 'function fetch () { return 42 }'
