@@ -1,5 +1,6 @@
 import { create } from '../lib/index.js'
 import builtinTransforms from '../lib/transforms.js'
+import { findTargets } from '../lib/find-targets.js'
 import { describe, test } from 'node:test'
 import assert from 'node:assert'
 import { readFileSync, writeFileSync, rmSync, existsSync } from 'node:fs'
@@ -7,6 +8,8 @@ import { spawnSync } from 'node:child_process'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { SourceMapConsumer, SourceMapGenerator } from 'source-map'
+import esquery from 'esquery'
+import { parse } from 'meriyah'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
@@ -1039,6 +1042,45 @@ describe('async_iterator_cjs', () => {
       },
     ])
   })
+})
+
+describe('findTargets', () => {
+  const code = `
+    class Undici extends Base { constructor (url) { this.url = url } fetch () { return () => 1 } }
+    const Client = class { fetch () {} #send () {} }
+    const api = { fetch: async () => {}, nested: { send () { return function () {} } } }
+    Undici.prototype.send = function () { return () => 2 }
+    this.fetch = () => {}
+    function f\\u0065tch () { return () => 3 }
+    function unrelated () { return () => { return () => 4 } }
+  `
+
+  for (const query of [
+    '[id.name="Undici"]',
+    '[id.name="Undici"] > ClassBody > [key.name="constructor"] > [async]',
+    '[id.name="Client"] > ClassExpression > ClassBody > *',
+    'FunctionDeclaration[id.name="fetch"]',
+    '[key.name="fetch"] > [async], [left.property.name="fetch"] > [async]',
+    '[key.name="fetch"], ArrowFunctionExpression',
+    '[key.name=/^(fetch|send)$/] > FunctionExpression',
+    'FunctionDeclaration[id.name="unrelated"] ArrowFunctionExpression',
+    '!ClassDeclaration > ClassBody > [key.name="fetch"]',
+    '[key.name!="fetch"] > FunctionExpression',
+  ]) {
+    test(`matches the same nodes as a full traversal: ${query}`, () => {
+      const ast = parse(code, { ranges: true })
+      const expected = []
+      esquery.traverse(ast, esquery.parse(query), (node, parent, ancestry) => {
+        expected.push([node, parent, ancestry.slice()])
+      })
+      const [actual] = findTargets(ast, code, [query])
+
+      const summarize = matches => matches.map(([node, parent, ancestry]) =>
+        [node, parent, ...ancestry].map(n => n && `${n.type}@${n.start}-${n.end}`).join(' < '))
+      assert.ok(expected.length > 0)
+      assert.deepStrictEqual(summarize(actual), summarize(expected))
+    })
+  }
 })
 
 describe('multiple configs for one file', () => {
