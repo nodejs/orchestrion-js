@@ -7,4 +7,9 @@ async function fetch (url) {
   return 42
 }
 
-module.exports = { fetch }
+/** @param {...number} args */
+async function collect (...args) {
+  return args
+}
+
+module.exports = { fetch, collect }
