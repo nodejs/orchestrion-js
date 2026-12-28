@@ -23,6 +23,8 @@ export interface TransformOutput {
  * Options for a transformation operation
  */
 export interface TransformOptions {
+    /** Generate an output source map. Defaults to true. */
+    sourceMap?: boolean;
     /**
      * Path of the file being transformed, used as the source name in the
      * generated sourcemap. Defaults to `<moduleName>/<filePath>`.
