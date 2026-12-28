@@ -4,8 +4,11 @@
  **/
 const { fetch } = require('./instrumented.js')
 const { assert, getContext } = require('../common/preamble.js')
-const context = getContext('orchestrion:undici:fetch.decl');
-(async () => {
+async function main () {
+  assert.deepStrictEqual(await fetch(), [])
+  assert.deepStrictEqual(await fetch(undefined, 'extra'), [undefined, 'extra'])
+
+  const context = getContext('orchestrion:undici:fetch.decl')
   const result = await fetch('https://example.com')
   assert.strictEqual(result, 42)
   assert.deepStrictEqual(context, {
@@ -14,4 +17,8 @@ const context = getContext('orchestrion:undici:fetch.decl');
     asyncStart: 42,
     asyncEnd: 42
   })
-})()
+  assert.deepStrictEqual(await fetch(undefined), [undefined])
+  assert.deepStrictEqual(await fetch(undefined, 'extra'), [undefined, 'extra'])
+}
+
+main()
