@@ -345,10 +345,12 @@ type InstrumentationConfig =
 ### Functions
 
 ```ts
-create(configs: InstrumentationConfig[], dcModule?: string | null): InstrumentationMatcher;
+create(configs: readonly InstrumentationConfig[], dcModule?: string | null): InstrumentationMatcher;
 ```
 
-Create a matcher for one or more instrumentation configurations.
+The matcher groups configurations by package name when you call `create()`.
+It keeps references to the rules. Leave them unchanged while the matcher is
+in use. To change the rules, create a new matcher.
 
 - `configs` - Array of instrumentation configurations.
 - `dcModule` - Optional module to import `diagnostics_channel` API from.

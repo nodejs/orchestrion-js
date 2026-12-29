@@ -720,6 +720,49 @@ describe('buffer_input', () => {
   })
 })
 
+describe('configuration lookup', () => {
+  test('matches frozen configurations by package, path, and version', () => {
+    const first = Object.freeze({
+      channelName: 'fetch',
+      module: Object.freeze({ name: TEST_MODULE_NAME, versionRange: '>=0.0.1', filePath: TEST_MODULE_PATH }),
+      functionQuery: { functionName: 'fetch', kind: 'Sync' },
+    })
+    const second = Object.freeze({
+      ...first,
+      module: Object.freeze({ ...first.module, name: 'another-package', filePath: /index\.mjs/ }),
+    })
+    const matcher = create(Object.freeze([first, second]))
+
+    assert.equal(matcher.getTransformer('unknown', TEST_MODULE_VERSION, TEST_MODULE_PATH), undefined)
+    assert.equal(matcher.getTransformer(TEST_MODULE_NAME, '0.0.0', TEST_MODULE_PATH), undefined)
+    assert.equal(matcher.getTransformer(TEST_MODULE_NAME, TEST_MODULE_VERSION, 'other.mjs'), undefined)
+    const transformer = matcher.getTransformer(TEST_MODULE_NAME, TEST_MODULE_VERSION, TEST_MODULE_PATH)
+    assert.equal(matcher.getTransformer(TEST_MODULE_NAME, TEST_MODULE_VERSION, TEST_MODULE_PATH), transformer)
+    assert.equal(transformer.moduleName, TEST_MODULE_NAME)
+    assert.equal(matcher.getTransformer('another-package', TEST_MODULE_VERSION, TEST_MODULE_PATH).moduleName,
+      'another-package')
+  })
+
+  test('preserves rule order across interleaved packages and gaps in the array', () => {
+    const channels = []
+    const first = {
+      channelName: 'first',
+      module: { name: TEST_MODULE_NAME, versionRange: '>=0.0.1', filePath: TEST_MODULE_PATH },
+      functionQuery: { functionName: 'fetch', kind: 'Sync' },
+      /** @param {import('../index').KnownState} state */
+      transform (state) {
+        channels.push(state.channelName)
+      },
+    }
+    const configs = [first, { ...first, module: { ...first.module, name: 'another-package' } }]
+    configs[3] = { ...first, channelName: 'last' }
+    const matcher = create(configs)
+    const transformer = matcher.getTransformer(TEST_MODULE_NAME, TEST_MODULE_VERSION, TEST_MODULE_PATH)
+    transformer.transform('function fetch () {}', 'cjs')
+    assert.deepEqual(channels, ['first', 'last'])
+  })
+})
+
 describe('source_map', () => {
   test('keeps ranges available to raw selectors', () => {
     const config = {
