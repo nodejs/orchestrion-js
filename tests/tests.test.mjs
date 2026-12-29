@@ -168,6 +168,11 @@ describe('decl_cjs', () => {
         module: { name: TEST_MODULE_NAME, versionRange: '>=0.0.1', filePath: TEST_MODULE_PATH },
         functionQuery: { functionName: 'fetch', kind: 'Async' },
       },
+      {
+        channelName: 'fetch.decl',
+        module: { name: TEST_MODULE_NAME, versionRange: '>=0.0.1', filePath: TEST_MODULE_PATH },
+        functionQuery: { functionName: 'collect', kind: 'Async' },
+      },
     ])
   })
 })
