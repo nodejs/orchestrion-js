@@ -741,19 +741,25 @@ describe('configuration lookup', () => {
     assert.equal(transformer.moduleName, TEST_MODULE_NAME)
     assert.equal(matcher.getTransformer('another-package', TEST_MODULE_VERSION, TEST_MODULE_PATH).moduleName,
       'another-package')
-    matcher.free()
-    assert.notEqual(matcher.getTransformer(TEST_MODULE_NAME, TEST_MODULE_VERSION, TEST_MODULE_PATH), transformer)
   })
 
-  test('reads changes to mutable module descriptors after a miss', () => {
-    const module = { name: TEST_MODULE_NAME, versionRange: '>=0.0.1', filePath: TEST_MODULE_PATH }
-    const config = Object.freeze({ channelName: 'fetch', module, functionQuery: { functionName: 'fetch', kind: 'Sync' } })
-    const matcher = create(Object.freeze([config]))
-
-    assert.equal(matcher.getTransformer('other-package', TEST_MODULE_VERSION, TEST_MODULE_PATH), undefined)
-    module.name = 'other-package'
-    assert.equal(matcher.getTransformer('other-package', TEST_MODULE_VERSION, TEST_MODULE_PATH).moduleName,
-      'other-package')
+  test('preserves rule order across interleaved packages and gaps in the array', () => {
+    const channels = []
+    const first = {
+      channelName: 'first',
+      module: { name: TEST_MODULE_NAME, versionRange: '>=0.0.1', filePath: TEST_MODULE_PATH },
+      functionQuery: { functionName: 'fetch', kind: 'Sync' },
+      /** @param {import('../index').KnownState} state */
+      transform (state) {
+        channels.push(state.channelName)
+      },
+    }
+    const configs = [first, { ...first, module: { ...first.module, name: 'another-package' } }]
+    configs[3] = { ...first, channelName: 'last' }
+    const matcher = create(configs)
+    const transformer = matcher.getTransformer(TEST_MODULE_NAME, TEST_MODULE_VERSION, TEST_MODULE_PATH)
+    transformer.transform('function fetch () {}', 'cjs')
+    assert.deepEqual(channels, ['first', 'last'])
   })
 })
 

@@ -3,6 +3,7 @@
 import type { Node } from 'estree';
 /**
  * Create a new instrumentation matcher from an array of instrumentation configs.
+ * The matcher retains the rules. Create a new matcher when the rules change.
  */
 export function create(configs: readonly InstrumentationConfig[], dc_module?: string | null): InstrumentationMatcher;
 /**
