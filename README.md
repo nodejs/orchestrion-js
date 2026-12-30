@@ -384,16 +384,21 @@ Transforms](#custom-transforms).
 #### **`Transformer`**
 
 ```ts
-transform(code: string | Buffer, moduleType: ModuleType, sourcemap?: string | undefined): TransformOutput;
+transform(code: string | Buffer, moduleType: ModuleType, sourcemap?: string | object | null, options?: TransformOptions): TransformOutput;
 ```
 
 Transforms the code, injecting tracing as configured.
 
-Returns `{ code, map }`. `map` will be undefined if no sourcemap was supplied.
+Returns `{ code, map }`. `map` is `undefined` when `options.sourceMap` is `false`.
 
 - `code` - The JavaScript code to transform.
 - `moduleType` - The type of module being transformed.
 - `sourcemap` - Optional existing source map for the code.
+- `options.sourceFile` - Source name to use in the generated source map.
+  Defaults to `<moduleName>/<filePath>`.
+- `options.sourceMap` - Set to `false` to skip the source map when only the code
+  is needed, which makes the transform faster. Custom transforms and `astQuery`
+  selectors can still read `node.loc`. Defaults to `true`.
 
 ## CLI Tool
 
