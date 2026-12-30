@@ -105,7 +105,7 @@ function main () {
       customTransforms
     )
 
-    const result = transformer.transform(sourceCode, moduleType)
+    const result = transformer.transform(sourceCode, moduleType, null, { sourceMap: false })
 
     // Output transformed code to stdout
     process.stdout.write(result.code)

@@ -397,7 +397,8 @@ Returns `{ code, map }`. `map` is `undefined` when `options.sourceMap` is `false
 - `options.sourceFile` - Source name to use in the generated source map.
   Defaults to `<moduleName>/<filePath>`.
 - `options.sourceMap` - Set to `false` to skip the source map when only the code
-  is needed, which makes the transform faster. Defaults to `true`.
+  is needed, which makes the transform faster. Custom transforms and `astQuery`
+  selectors can still read `node.loc`. Defaults to `true`.
 
 ## CLI Tool
 

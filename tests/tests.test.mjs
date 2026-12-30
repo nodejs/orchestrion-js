@@ -1,5 +1,6 @@
 import { create } from '../lib/index.js'
 import builtinTransforms from '../lib/transforms.js'
+import { needsLocations } from '../lib/transformer.js'
 import { describe, test } from 'node:test'
 import assert from 'node:assert'
 import { readFileSync, writeFileSync, rmSync, existsSync } from 'node:fs'
@@ -825,10 +826,65 @@ describe('source_map', () => {
     ])
     const transformer = instrumentor.getTransformer(TEST_MODULE_NAME, TEST_MODULE_VERSION, TEST_MODULE_PATH)
     const withMap = transformer.transform(code, 'cjs')
-    const withoutMap = transformer.transform(code, 'cjs', null, { sourceMap: false })
+    const withoutMap = transformer.transform(code, 'cjs', withMap.map, { sourceMap: false })
 
     assert.equal(withoutMap.code, withMap.code)
     assert.equal(withoutMap.map, undefined)
+  })
+
+  describe('keeps locations for code that can read them when `sourceMap` is false', () => {
+    const transform = (config, customTransforms = {}) => {
+      const module = { name: TEST_MODULE_NAME, versionRange: '>=0.0.1', filePath: TEST_MODULE_PATH }
+      const instrumentor = create([{ channelName: 'fetch', module, functionQuery: { functionName: 'fetch', kind: 'Sync' }, ...config }])
+      for (const [name, fn] of Object.entries(customTransforms)) instrumentor.addTransform(name, fn)
+      const result = instrumentor.getTransformer(TEST_MODULE_NAME, TEST_MODULE_VERSION, TEST_MODULE_PATH)
+        .transform('\nfunction fetch () {}', 'cjs', null, { sourceMap: false })
+      assert.equal(result.map, undefined)
+      return result.code
+    }
+    const renameAtLine2 = (_state, node) => {
+      assert.equal(node.loc.start.line, 2)
+      node.id.name = 'renamed'
+    }
+
+    test('a transform function', () => {
+      assert.match(transform({ transform: renameAtLine2 }), /function renamed/)
+    })
+
+    test('a custom transform that a config names', () => {
+      assert.match(transform({ transform: 'rename' }, { rename: renameAtLine2 }), /function renamed/)
+    })
+
+    test('a custom transform that replaces a built-in one', () => {
+      const code = transform({}, {
+        tracingChannelImport (state, program) {
+          assert.equal(program.loc.start.line, 1)
+          state.transforms.defaults.tracingChannelImport(state, program)
+        },
+      })
+      assert.match(code, /require\("diagnostics_channel"\)/)
+    })
+
+    test('a raw astQuery', () => {
+      assert.match(transform({ astQuery: 'FunctionDeclaration[loc.start.line=2]' }), /tracingChannel\("orchestrion:undici:fetch"\)/)
+    })
+  })
+
+  test('needsLocations', () => {
+    const custom = { rename () {} }
+    const cases = [
+      [[{ functionQuery: { kind: 'Sync' } }], {}, false],
+      [[{ transform: 'traceSync' }], {}, false],
+      [[{ functionQuery: { kind: 'Sync' } }, { transform: 'traceSync' }], custom, false],
+      [[{ astQuery: 'FunctionDeclaration' }], {}, true],
+      [[{ transform () {} }], {}, true],
+      [[{ transform: 'rename' }], custom, true],
+      [[{ functionQuery: { kind: 'Sync' } }], { traceSync () {} }, true],
+      [[{ functionQuery: { kind: 'Sync' } }], { tracingChannelDeclaration () {} }, true],
+    ]
+    for (const [configs, customTransforms, expected] of cases) {
+      assert.equal(needsLocations(configs, customTransforms), expected, JSON.stringify({ configs, customTransforms: Object.keys(customTransforms) }))
+    }
   })
 
   test('chains through an input sourcemap when `sourceFile` is set', () => {
